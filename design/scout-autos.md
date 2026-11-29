@@ -550,3 +550,52 @@ status is not a reliable precursor (0-day charge-offs; reset).
   loan-months, 1-2 GB as Parquet.
 - Track B: go, with the third-pass fetches in section 10 (SDART 424B5, four persistence pairs, ESART, GMCAR, Honda
   amendment handling, Carvana).
+
+## 13. Select shelves (2026-11-29, WO-STRUCTURED-CREDIT-3 phase A; seen on the data)
+
+Scout runs on a GitHub runner, discovery only, nothing in `data/` changed. Artifacts are kept 14 days.
+
+**Exeter Select (ESART) files loan-level ABS-EE.** scout-edgar run **46320825599** (spec
+`scripts/scout/select_shelves.json`), green, 0 errors. Full-text search "Exeter Select Automobile Receivables
+Trust", forms ABS-EE since 2025-01-01: 56 hits, entities 2025-1 (0002061324), 2025-2 (0002073963), 2025-3
+(0002086449), 2026-1 (0002128772), 2026-2 (0002153522, new) and depositor EFCAR, LLC (0001654238). Trusts self-file
+through filer agent 0000929638, like EART. Exhibit name `esart<yyyy>-<n>_exhibit102.xml`, ~47-50 MB a month.
+
+| Deal | Accessions (Aug, Sep 2026) | Loans (Sep) | Score median (min-max) | APR median | 30+ share | Ids persist |
+|---|---|---|---|---|---|---|
+| ESART 2025-1 | 0000929638-26-003672, -004099 | 13,377 | 665 (453-844) | 18.0% | 6.8% | 13,377 of 13,377 later ids in earlier; 26 dropped |
+| ESART 2026-1 | 0000929638-26-003677, -004102 | 14,404 | 664 (433-873) | 16.75% | 6.2% | 14,404 of 14,404; 16 dropped |
+
+- Score field: `obligorCreditScoreType` is "Consumer Credit Bureau" on every record; the 424B5 says the sponsor
+  moved from FICO to **VantageScore** for underwriting in September 2022. Same scale and label as EART (section 6).
+- **Selection wording (424B5s 0000929638-25-001596 and 0000929638-26-001948):** eligible obligors had "a Credit
+  Bureau Score ... greater than or equal to 640 and (ii) an Exeter proprietary credit score ... greater than or equal
+  to 240"; the cutoff tables print "Less than 640: 0.00%" and "Less than 240: 0.00%".
+- **Hazard: the ABS-EE score is not the eligibility score.** In the ABS-EE, about 6% of loans carry a positive
+  `obligorCreditScore` < 640 (Sep 2026: ESART 2026-1 919 of 14,341 scored loans; 2025-1 824 of 13,339), against
+  0.00% in the prospectus table. A cliff is still plain (2026-1: 352 at 620-639, 5,475 at
+  640-659). Which score the ABS-EE reports (a later pull, a co-applicant, another bureau) is **unverified**. Phase B
+  must measure the filter on the ABS-EE score both ways: with and without the sub-640 Select loans.
+- Retention looks keep-all like EART (zero-balance codes 1 and 4 stay in the file). Ids are 18-digit integers.
+
+**CarMax Select (CMXS) also files loan-level ABS-EE** (the brief's "may be privately placed" is wrong). The first
+run keyed both CarMax Select searches by one name, so the ABS-EE result was overwritten; scout-edgar run
+**46321039934** (spec `scripts/scout/select_shelves_carmax.json`), green, 0 errors, settled it. Search "CarMax Select
+Receivables", forms ABS-EE since 2025-01-01: 80 hits; entities 2024-A (0002025329), 2025-A (0002057719), 2025-B
+(0002083722), 2026-A (0002104651), 2026-B (0002137261), depositor CarMax Auto Funding LLC (0001259380); 424B5 filers
+also include 2026-C (0002150707). CMXS 2025-A's submissions list 22 ABS-EE and 20 10-D.
+
+- CMXS 2025-A, Oct 2026 (0002057719-26-000054, `cart2025a.xml`, 129 MB): **42,299 loans, the cutoff count**, so
+  keep-all retention like CarMax core; `obligorCreditScoreType` "Bureau"; score median 615 (371-879); 7.9% of
+  records carry a non-numeric score (no score); APR median 15.6%; 30+ share 16.0%; co-obligor flag present.
+- **Selection wording (424B5 0001193125-25-058995):** the pool comes from "(i) CarMax Business Services' core
+  portfolio ... with a FICO score at origination less than 650, except for a small portion of receivables from the
+  core portfolio with a FICO score at origination greater than or equal to 650 that have either alternate internal
+  credit grades or original terms greater than 72 months, and (ii) receivables originated outside of CarMax Business
+  Services' core portfolio." Co-obligor scores are averaged, as in CarMax core (abs-A-5). Weighted average FICO 608.
+- So CMXS is the complement of the core shelf's >= 650 filter: 9,656 loans at 620-639 and 6,010 at 640-659, then
+  834 at 660-679. The overlap for measuring the filter is narrow on the core side (core is >= 650 by rule) and
+  contains CMXS's >= 650 exceptions (alternate grades or terms over 72 months), which are not like-for-like.
+- Phase B plan: add `cmxs-2025-a` (and one ESART deal) to `data/deals.csv` with lender values `carmax_select` and
+  `exeter_select`; compare core against Select in 640-679 (CarMax) and 620-659 (Exeter) with intervals, stating that
+  the Select loans above the cutoff are selected exceptions. Only on or after Dec 3, after Sam's yes.
