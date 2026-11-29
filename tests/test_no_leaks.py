@@ -26,7 +26,10 @@ PATTERNS = {
     "Unix home path": re.compile(r"(?<![\w.~-])/(?:home|Users)/[a-z][\w.-]*/"),
 }
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")
-ALLOWED_EMAIL = re.compile(r"@(?:users\.noreply\.github\.com|noreply\.github\.com|example\.(?:com|org|net)|anthropic\.com)$",
+# `noreply@github.com` exactly (no other local part) is GitHub's web-flow committer on merges made in the browser
+# (b9d4405, b5a0bc9); it identifies no person.
+ALLOWED_EMAIL = re.compile(r"^noreply@github\.com$"
+                           r"|@(?:users\.noreply\.github\.com|noreply\.github\.com|example\.(?:com|org|net)|anthropic\.com)$",
                            re.I)
 
 # One known line waits on the user: CLAUDE.md is the assistants' own instruction file, and an assistant may not edit it
@@ -156,3 +159,29 @@ def test_a_planted_personal_commit_is_caught_and_the_refresh_does_not_run_the_ch
     hygiene = yaml.safe_load((REPO / ".github" / "workflows" / "hygiene.yml").read_text(encoding="utf-8"))
     on = hygiene.get("on", hygiene.get(True))                          # YAML 1.1 reads a bare `on` as True
     assert "push" in on and any("repo_hygiene" in str(s.get("run", "")) for s in hygiene["jobs"]["hygiene"]["steps"])
+
+
+def test_githubs_web_flow_committer_is_allowed_and_nothing_broader(tmp_path):
+    """A browser merge (author: a noreply address, committer: noreply@github.com) is not flagged; a personal author
+    on such a commit still is, and look-alike addresses at github.com are not allowed."""
+    assert ALLOWED_EMAIL.search("noreply@github.com")
+    at = "@" + "github.com"                                            # assembled so this file stays clean
+    for other in ("someone" + at, "xnoreply" + at, "noreply" + at + ".evil.org", "noreply@" + "github.co"):
+        assert not ALLOWED_EMAIL.search(other), other
+    repo = tmp_path / "r"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    web = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "1+a@users.noreply.github.com",
+           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply@github.com"}
+    (repo / "a.txt").write_text("a\n")
+    _git(repo, "add", "a.txt")
+    _git(repo, "commit", "-q", "-m", "base", env=web)
+    base = _git(repo, "rev-parse", "HEAD")
+    (repo / "a.txt").write_text("b\n")
+    _git(repo, "commit", "-q", "-am", "web merge", env=web)
+    assert personal_commit_addresses(repo, base) == []
+    person = "someone" + "@" + "mail" + "box.org"                     # assembled so this file stays clean
+    (repo / "a.txt").write_text("c\n")
+    _git(repo, "commit", "-q", "-am", "planted", env={**web, "GIT_AUTHOR_EMAIL": person})
+    bad = personal_commit_addresses(repo, base)
+    assert len(bad) == 1 and person in bad[0]
