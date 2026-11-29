@@ -1,0 +1,15 @@
+{
+  "_purpose": "WO-STRUCTURED-CREDIT-3 phase A, 2026-11-29: do the higher-score Select shelves (Exeter Select, CarMax Select) file loan-level ABS-EE? Profile them; build nothing. design/scout-autos.md section 10 row 6.",
+  "fetch": [
+    {"slug": "esart-2025-1", "cik": "0002061324", "latest": 2, "note": "Exeter Select 2025-1, two newest ABS-EE (auto persistence pair)"},
+    {"slug": "esart-2026-1", "cik": "0002128772", "latest": 2, "note": "Exeter Select 2026-1, two newest ABS-EE (auto persistence pair)"},
+    {"slug": "esart-2025-1", "cik": "0002061324", "latest": 1, "kind": "primary", "note": "Exeter Select 2025-1 424B5 (selection wording, score scale)"},
+    {"slug": "esart-2026-1", "cik": "0002128772", "latest": 1, "kind": "primary", "note": "Exeter Select 2026-1 424B5 (selection wording, score scale)"}
+  ],
+  "pairs": [],
+  "searches": [
+    {"name": "Exeter Select Automobile Receivables Trust", "forms": "ABS-EE"},
+    {"name": "CarMax Select Receivables Trust", "forms": "ABS-EE"},
+    {"name": "CarMax Select Receivables Trust", "forms": "424B5"}
+  ]
+}
