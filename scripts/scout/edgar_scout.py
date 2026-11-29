@@ -421,6 +421,43 @@ def scout_one_auto(segment: str, name: str, info: dict, base: Path, want_prior: 
     return res
 
 
+def prospectus_history(spec_path: Path):
+    """Every 424B prospectus since spec["since"] for each live card trust (absrisk.cards.fetch.TRUSTS), primary
+    document only, into OUT/cards/<slug>/prospectus/<accession>/ with fetch's manifest.json beside it. Phase 1 of the
+    composition history (REVIEW.md R1-7): download only; the census parses the artifact offline."""
+    from absrisk.cards import fetch
+
+    spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+    since = spec.get("since", "2018-01-01")
+    summary = {"since": since, "trusts": {}}
+    for slug, trust in fetch.TRUSTS.items():
+        base = OUT / "cards" / slug
+        rows = []
+        try:
+            refs = fetch.list_prospectuses(SESSION, trust, since=since, cache_dir=base)
+        except Exception:  # noqa: BLE001 - one trust's failure is recorded and the run continues
+            MANIFEST["errors"].append({"step": f"prospectus_history/{slug}/list", "trace": traceback.format_exc()})
+            continue
+        log(f"{slug}: {len(refs)} prospectuses since {since}")
+        for ref in refs:
+            dest = base / "prospectus" / ref.accession
+            row = {"accession": ref.accession, "form": ref.form, "filing_date": ref.filing_date,
+                   "primary_document": ref.primary_document}
+            try:
+                man = fetch.fetch_prospectus(SESSION, trust, ref, dest)
+                f = man["files"][0]
+                row.update(size=f["size"], sha256=f["sha256"])
+                record(man["url"] + ref.primary_document, dest / ref.primary_document, 200, f["size"])
+            except Exception as e:  # noqa: BLE001
+                row["error"] = f"{type(e).__name__}: {e}"
+                MANIFEST["errors"].append({"step": f"prospectus_history/{slug}/{ref.accession}",
+                                           "trace": traceback.format_exc()})
+            rows.append(row)
+        summary["trusts"][slug] = rows
+    (OUT / "cards").mkdir(parents=True, exist_ok=True)
+    (OUT / "cards" / "prospectus_history.json").write_text(json.dumps(summary, indent=1))
+
+
 def run(cmd):
     log("RUN", " ".join(cmd))
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -439,6 +476,8 @@ def main():
         MANIFEST["notes"].append("EDGAR blocked from this runner too; aborting after probe")
     elif mode == "second_pass":
         second_pass(Path(os.environ.get("SCOUT_SPEC") or (HERE / "second_pass.json")))
+    elif mode == "prospectus_history":
+        prospectus_history(Path(os.environ.get("SCOUT_SPEC") or (HERE / "prospectus_history.json")))
     else:
         scout_cards()
         scout_autos()
