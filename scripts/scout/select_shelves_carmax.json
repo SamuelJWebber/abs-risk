@@ -1,0 +1,11 @@
+{
+  "_purpose": "WO-STRUCTURED-CREDIT-3 phase A rerun, 2026-11-29: run 46320825599 keyed both CarMax Select searches by the same name, so the ABS-EE result was overwritten by the 424B5 one. Settle whether CarMax Select files ABS-EE.",
+  "fetch": [
+    {"slug": "cmxs-2025-a", "cik": "0002057719", "latest": 1, "note": "CarMax Select 2025-A, newest ABS-EE if any"},
+    {"slug": "cmxs-2025-a", "cik": "0002057719", "latest": 1, "kind": "primary", "note": "CarMax Select 2025-A 424B5 (selection wording, score scale)"}
+  ],
+  "pairs": [],
+  "searches": [
+    {"name": "CarMax Select Receivables", "forms": "ABS-EE"}
+  ]
+}
