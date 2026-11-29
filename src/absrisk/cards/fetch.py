@@ -69,6 +69,16 @@ def latest_prospectus(session, trust: Trust, cache_dir: Path | None = None) -> F
     return None
 
 
+def list_prospectuses(session, trust: Trust, since: str = "2018-01-01", cache_dir: Path | None = None) -> list[FilingRef]:
+    """Every prospectus (PROSPECTUS_FORMS) of the trust with filing_date >= since, newest first.
+
+    The composition-history census (REVIEW.md R1-7) needs every 424B, not only the latest; edgar.all_filings follows
+    the older submission pages whose date range reaches past `since`.
+    """
+    fl = edgar.all_filings(session, trust.cik, cache_dir, since=since)
+    return [f for f in fl if f.form in PROSPECTUS_FORMS and f.filing_date >= since]
+
+
 def is_complete(dest: Path) -> bool:
     m = dest / "manifest.json"
     if not m.exists():

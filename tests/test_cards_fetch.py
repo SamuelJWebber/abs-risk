@@ -13,7 +13,8 @@ import pytest
 
 from absrisk.cards import edgar
 from absrisk.cards.edgar import FetchError, FilingRef, exhibit_types, header_field, is_document
-from absrisk.cards.fetch import TRUSTS, fetch_filing, fetch_prospectus, fetch_trust, is_complete, latest_prospectus, list_10d
+from absrisk.cards.fetch import (TRUSTS, fetch_filing, fetch_prospectus, fetch_trust, is_complete, latest_prospectus,
+                                 list_10d, list_prospectuses)
 
 FIX = Path(__file__).parent / "fixtures" / "cards"
 EDGAR_FIX = FIX / "edgar"
@@ -77,6 +78,26 @@ def test_list_10d_merges_pages_and_filters_since(tmp_path):
 def test_latest_prospectus():
     p = latest_prospectus(FakeSession(), SYN)
     assert p.form == "424B5" and p.accession == "0001104659-26-092741" and p.primary_document == "tm2622401d3_424b5.htm"
+
+
+def test_list_prospectuses_follows_older_pages_and_filters_since(tmp_path):
+    # an older page carrying prospectuses, served in place of the fixture's 2018 page (10-Ds only)
+    older = {"accessionNumber": ["0001144204-18-064000", "0001144204-18-059000", "0001144204-17-001000"],
+             "filingDate": ["2018-12-03", "2018-11-01", "2017-12-31"],
+             "reportDate": ["", "", ""], "form": ["424B2", "10-D", "424B5"],
+             "primaryDocument": ["a_424b2.htm", "tv_10d.htm", "b_424b5.htm"],
+             "primaryDocDescription": ["424B2", "FORM 10-D", "424B5"]}
+    url = edgar.SUBMISSIONS + "CIK0001724789-submissions-001.json"
+    s = FakeSession({url: json.dumps(older).encode()})
+    fl = list_prospectuses(s, SYN, since="2018-01-01", cache_dir=tmp_path)
+    assert [(f.form, f.accession) for f in fl] == [("424B5", "0001104659-26-092741"), ("424B5", "0001104659-26-029477"),
+                                                   ("424B2", "0001144204-18-064000")]
+    assert url in s.calls
+    # a later `since` drops the 2018 filing and never requests the 2018 page
+    s2 = FakeSession({url: json.dumps(older).encode()})
+    assert [f.accession for f in list_prospectuses(s2, SYN, since="2019-01-01")] == ["0001104659-26-092741",
+                                                                                     "0001104659-26-029477"]
+    assert url not in s2.calls
 
 
 def test_exhibit_types_and_header_fields():
