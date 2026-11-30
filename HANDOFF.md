@@ -1,7 +1,7 @@
 # abs-risk handoff
 
-Rewritten **2026-11-29** (dispatched work orders WO-STRUCTURED-CREDIT-1, -2, -3 phase A; branch
-`claude/work-orders-2026-11-29`). Read `CLAUDE.md` first, then this. **Rewrite this file at the end of every session,
+Rewritten **2026-11-30** (dispatched round-2 order WO-R2-STRUCTURED-CREDIT-1, "losses in dollars, against price";
+branch `claude/r2-dollar-loss`). Read `CLAUDE.md` first, then this. **Rewrite this file at the end of every session,
 never append.** Under 150 lines. Evidence words are exact: **fixture-proven** = a test on committed fixtures or
 synthetic data; **seen on the data** = recomputed here from the committed tables; **seen live** = observed on a real
 Actions run or the live Pages; **unverified** = none of these.
@@ -9,93 +9,90 @@ Actions run or the live Pages; **unverified** = none of these.
 ## State
 
 - **main is unchanged at `b5a0bc9`** (Duet's R-001 reads it through Wed Dec 2). Nothing in `data/autos/` or
-  `data/deals.csv` changed anywhere; no autos-build was dispatched.
-- **Branch `claude/work-orders-2026-11-29`** = Codex's PR #3 (`dd5cf89`, `2cb35ff`) + the hygiene fix + WO-2/WO-3
-  discovery code and notes. It fast-forwards main. **Merging waits for Sam's yes, on or after Thu Dec 3.**
-- The live conclusions page equalled main's `docs/conclusions.html` on 11-29 (evaluator, seen live), so it still
-  shows CarMax's roll ratio 0.96 where the code gives 0.94.
-- **hygiene has been red since 11-23** (seen live: runs 45118218809 on `b9d4405`, 45118747089 on `b5a0bc9`), from
-  GitHub's web-flow committer, not from a leak. Fixed on the branch; green on main only after the merge.
+  `data/deals.csv` changed anywhere; no workflow was dispatched; no EDGAR request was made.
+- **Branch `claude/work-orders-2026-11-29`** (`89c6882`) = round 1: PR #3 + hygiene fix + WO-2/WO-3 discovery. It
+  fast-forwards main. Its verdict and details are in its own HANDOFF (git show 89c6882:HANDOFF.md).
+- **Branch `claude/r2-dollar-loss`** = round 1's branch + R2-1 (six commits from `3fa710b`). It fast-forwards from
+  round 1's head, so after round 1 lands on main it fast-forwards main too. **Merging waits for Sam's yes, on or
+  after Thu Dec 3, after round 1's fast-forward.** R2-2 (rank order) and R2-3 (servicing) branch from this head.
+- The live Pages still equal main (CarMax roll 0.96 there; 0.94 in code since PR #3).
+- hygiene is red on main since 11-23 (web-flow committer); fixed on both branches, green on main only after the merge.
 
-## Tests (2026-11-29, Linux cloud, BLAS threads 2, `pytest -o addopts=""`, full history)
+## Tests (2026-11-30, Linux cloud, BLAS threads 2, `uv run pytest -o addopts=""`)
 
-- main `b5a0bc9`: **1 failed, 408 passed, 1 skipped**. The failure is
-  `test_commits_since_the_review_carry_noreply_addresses` on `b9d4405` and `b5a0bc9` (committer `noreply@github.com`).
-- PR #3's `tests/test_autos_b6_results.py` copied onto main: **1 failed** (`b6_by_score.csv` `entry_rate` differs in
-  23.9% of rows). So main's committed b6 tables are stale against main's own code.
-- Branch at `c7de057` (PR #3 + hygiene fix + WO-2 code): **412 passed, 1 skipped, 0 failed**. Later commits are
-  docs, a census CSV and scout JSON only; `tests/test_no_leaks.py` re-run on the final head.
+- Before any change, on `89c6882`: **412 passed, 1 skipped**.
+- Branch head: **424 passed, 1 skipped, 0 failed** (re-run after the last code change). New: `tests/test_severity.py`
+  (10). `tests/test_run_autos.py` now gives the synthetic loans dollar fields and checks that every b7 file is written.
+  `tests/test_cards_results.py` and `tests/test_pages.py` cover the new card tables and pages by rebuild.
 
-## WO-1: PR #3 verdict — **merge as it is** (fast-forward, with the hygiene fix)
+## R2-1 results (seen on the data unless marked; all descriptive)
 
-- (a) its test fails on main, as above; (b) the suite passes on the branch; (c) `sha256sum -c
-  checks/replays/2026-11-28/SHA256SUMS` all OK and `cfpb_figures.py` "Matched all 21 calibration rows" offline;
-  (d) the page text changes only in b6 numbers (CarMax roll 0.96 -> 0.94, entry share 81-98% -> 80-97%, three other
-  ratios by 0.02-0.08). `src/` is untouched: the PR only makes the committed tables match the 11-22 code (the
-  50-loan floor in `decompose._cif`). Both commits use noreply addresses; no leaks.
-- Minor: PR #3 adds a "Score-bucket auto decomposition replay" section above section 0 of TASKS.md. Harmless.
-- **(e) Method follow-up, not a merge blocker (seen on the data).** The floor zeroes the hazard wherever fewer than
-  50 loans are at risk, which biases a cumulative rate down; b1 blanks such cells, b6 does not. Of the 67 published
-  b6 cells, **19 have ages past their first well-observed age with under 50 at risk**: the roll stage at high scores
-  (CarMax 720-780, Honda 740-800, Santander 760-800, Toyota 760-780) and the entry stage at Exeter (460-500,
-  660-700; Exeter 460 entry 63.5% -> 56.6%). **2 cells (Toyota 640, 660) start past `MAX_FIRST_AGE` = 6** and would
-  be blanked under b1's rule. CarMax's 0.94 median includes thin-roll cells 720 and 740. Proposed: b6 applies
-  `lender_gap.blank_late_entry_cells`' rule and blanks (or flags) a cell whose risk set drops under the floor inside
-  the horizon; then rebuild b6 and both pages. Its own session, after the merge.
+**Recovery development** (`b7_recovery*.csv`; cross-sectional, ultimate = fitted curve at 24 months after charge-off):
+honda 62% (59-72), toyota 59% (56-63), exeter 58% (51-65; to date 41%), capone 57% (44-117, thin: no cell past m=7),
+americredit 48% (47-49), santander 48% (47-49), carmax 42% (40-60). LGD = 1 - ultimate.
+**Held-out** (fit m <= 6, predict m >= 12): developed beats naive at exeter-2025-1 (-11.4 vs -15.0 points) and
+sdart-2025-1 (-4.0 vs -12.2), not at amcar-2024-1 (+16.1 vs +9.4). **2 of 3: acceptance met.** AmeriCredit drops most
+charge-offs from its file within months, so its curve is weakly identified (stated on the page and in methods.md 8).
 
-## WO-1: hygiene fix (fixture-proven)
+**Severity drivers** (matured m >= 9, vs santander, severity points): honda -12 raw / -15 (-20 to -10) at constant
+LTV, new/used, age, term; toyota -9 / -11 (-16 to -6). The captive advantage does not shrink when collateral
+as recorded is held fixed; brand resale value or remarketing are possible, not separable here.
 
-`tests/test_no_leaks.py`: `ALLOWED_EMAIL` also accepts exactly `noreply@github.com` (anchored; no other local part,
-no other domain). New test: a web-flow commit is not flagged; a planted personal author on it is; look-alikes (another local part
-at github.com, a longer domain, a shorter one) are not allowed. `tests/test_no_leaks.py` with full history: 5 passed.
+**Dollar gap** (`b7_dollar_gap.csv`): count median 15.6x over 5 buckets (unchanged, reproduced exactly). Dollar basis is
+comparable in 3 buckets (660-700, Santander over CarMax; captives blanked by late entry): **dollar 11.6x (9.7 to 21.7)
+against count 13.4x on the same buckets.** The gap does not widen in dollars: CarMax's LGD 58% is above Santander's 52%,
+and CarMax's defaulted loans are larger (dollar/count incidence 1.10 vs 1.03). The critique expected a larger dollar
+gap; it was reasoning from captive recoveries, but the low end of these ratios is CarMax.
 
-## WO-2: card composition history, phase 1 (seen live + seen on the data)
+**Spread over loss, autos** (median APR - annualised 12-month net loss; not a profit), pooled per lender: exeter 19.3%,
+santander 14.4%, americredit 13.8%, carmax 7.5%, honda 4.8% (toyota, capone too late-entering for 12 months). At 640-700:
+exeter ~17-18%, americredit 13-14%, santander 11-13%, carmax 10-14%.
 
-- `cards/fetch.list_prospectuses(session, trust, since, cache_dir)` (fixture-proven, `tests/test_cards_fetch.py`),
-  scout mode `prospectus_history` (spec `scripts/scout/prospectus_history.json`).
-- scout-edgar run **46320556809**, green, 0 errors: **104 prospectuses** (Amex 31, COMET 21, BofA 17, Synchrony 15,
-  Citi 11, Chase 9). Artifact kept to 2026-12-13; nothing committed from it.
-- Census: **96 of 104 parse** (71 distinct pool as-of dates). Failing variants: Chase credit-limit table (5 files),
-  COMET 2025-09 segment buckets (1), Synchrony 2022 partner "Other" (2). Details, fixture plan and phase 2 scope in
-  `design/composition-history.md`; per-file CSV beside it.
+**Cards** (`a3_yield_and_payment.csv`, 2019-01..2026-10): yield minus loss amex 26.1%, comet 24.2%, synchrony 22.3%,
+chase 20.8%, citi 18.7%, bofa 16.1%. Payment rate amex 45%, chase 45%, comet 44%, citi 34%, bofa 25%, synchrony 23%.
+Payment rate accounts for **18-25%** of the 2.8-point Synchrony-minus-Amex net-loss gap (four loss curves), score mix
+63-70%; six trusts, so an accounting, not an estimate. Within-trust slope near zero (+0.010 to +0.018, n.s.).
+Synchrony's yield is not above Amex's (27.3 vs 27.9%), so its higher loss comes out of its spread. A first draft of the
+page said the yield "absorbs" it; that was wrong and was corrected before commit.
 
-## WO-3: Select shelves, phase A
+## What changed in code
 
-Both Select shelves file public loan-level ABS-EE (seen live, runs **46320825599** and **46321039934**, 0 errors;
-details in `design/scout-autos.md` section 13; specs `scripts/scout/select_shelves*.json`).
-- **Exeter Select** (2025-1..2026-2, VantageScore labelled "Consumer Credit Bureau"): 424B5 eligibility is bureau
-  score >= 640 and proprietary >= 240, printed as 0.00% below 640, yet **~6% of ABS-EE scores are below 640**: the
-  ABS-EE score is not the eligibility score (cause unverified). Ids persist month to month; keep-all retention.
-- **CarMax Select** (2024-A..2026-C, "Bureau"/FICO, co-obligors averaged): pool is the core portfolio's FICO < 650
-  plus selected >= 650 exceptions and non-core originations; 42,299 loans kept as at cutoff; 7.9% no score.
-- Scout quirk: `second_pass` keys searches by name, so two searches with one name overwrite each other.
-- Phase B (deal rows, autos-build from main with explicit slugs, the filter measurement) not started: Dec 3+ and
-  Sam's yes.
+- `estimate/severity.py` (new): severity sample, development + bootstrap, holdout, severity regression, dollar life
+  tables (count floor, dollar weights), b1-cell dollar gap, spread over loss; `run_b7` writes nine `b7_*.csv`.
+- `estimate/run_autos.py`: stage `b7` (skip with `--skip b7`). The committed b7 tables were written with
+  `absrisk analyze autos --skip b1,b1c,b2,b2x,b3,b3bw,b6`; `loans_summary.csv` came out byte-identical.
+- `estimate/cards_price.py` (new), called by `run_cards` (two new `a3_*` files; existing card outputs byte-identical).
+- `report/dollar_section.py` (new): autos section 7, cards section 7, a conclusions paragraph. The autos SCOPE note
+  now says section 7 is in dollars. `design/methods.md` section 8 (new), section 6 cross-reference.
 
 ## Next steps
 
-1. **Sam's yes (Dec 3+)**: `git push origin <branch>:main`, fast-forward only. Then: hygiene run on that push green;
-   Pages shows CarMax 0.94 (WO-1 step 7). Optional: dispatch cards-refresh with `rebuild=true` outside Mon/Thu
-   09-20 UTC, expect "check passed" and no unexpected commit.
-2. b6 thin-cell blanking (above), its own session.
-3. Composition history phase 2 (`design/composition-history.md`), its own session; folds in R2-10 and R2-13.
-4. WO-3 phase B on or after Dec 3 with Sam's yes (new deal rows with their own lender values, autos-build from
-   main with explicit slugs, never "all").
+1. **Sam's yes (Dec 3+)**: round 1 first (`git push origin claude/work-orders-2026-11-29:main`, fast-forward), then
+   this branch (`git push origin claude/r2-dollar-loss:main`, fast-forward). Then: hygiene green; Pages show CarMax
+   0.94 and the new sections.
+2. R2-2 (does the score rank risk; held-out Gini/KS) branches from this head; then R2-3 (servicer behaviour).
+3. Round 1's open items still stand: b6 thin-cell blanking (folded into R2-3), composition history phase 2, WO-3 phase B.
+4. Possible follow-ups from R2-1: a 24-month dollar figure (the captives enter too late for 12 months); a recovery
+   development with timing once a refresh adds months (a second snapshot turns it into a true chain ladder);
+   check COMET's yield label for recoveries.
 
 ## Unverified or open
 
-- REVIEW.md round 2 rows have no status lines; **R2-10** (cards page lacks the promised stale-mix warning) and
-  **R2-13** (tight months not listed) still look open.
-- `copar-2025-1.parquet` keeps legacy negative recoveries on disk; `run_autos.load_loans` fixes them on load.
-- Three COMET 2019 10-D filings still fail printed-vs-recomputed checks (documented, left failing).
-- "Parses" in the census does not yet mean the numbers match each filing.
+- COMET yield: whether it includes recoveries is **unverified** (flagged in the table; shown on the net rate).
+- The yield rows are assumed to share each trust's charge-off annualisation; no certificate prints a yield formula.
+- The cross-sectional development assumes cohort stationarity. The Exeter held-out shows late recoveries the young
+  cells do not reveal. The published ultimates use all cells, but a vintage effect cannot be ruled out.
+- Spread over loss uses first-year loss per originated dollar; both biases make it look wider (stated on the page).
+- From round 1: `copar-2025-1.parquet` keeps legacy negative recoveries on disk (fixed on load); three COMET 2019
+  10-D filings fail printed-vs-recomputed checks; REVIEW round 2 rows R2-10 and R2-13 look open.
+- The Drive claim file for this order could not be written (the session's permission check refused the Drive write);
+  this claim is recorded in TASKS.md only.
 
 ## Needs Sam
 
-1. On or after Thu Dec 3: fast-forward main to this branch (PR #3 + hygiene fix + WO-2/3 code)? Recommended: yes.
-2. `CLAUDE.md` line 5 local path -> "the credit-dashboard repository next to this one", then delete the KNOWN entry
-   in `tests/test_no_leaks.py`? Recommended: yes. Not done: CLAUDE.md is edited only on his yes in-session.
-3. WO-3 phase B (Dec 3+): build the Select deals.
+1. On or after Thu Dec 3: fast-forward main to round 1's branch, then to `claude/r2-dollar-loss`? Recommended: yes.
+   Ask once: "abs-risk: merge the dollar-loss branch to main (fast-forward)? (1) yes (recommended) (2) no."
+2. From round 1: CLAUDE.md line 5 local path wording (and the KNOWN entry in `tests/test_no_leaks.py`); WO-3 phase B.
 
 ## Rules that matter here
 
