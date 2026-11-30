@@ -25,6 +25,10 @@ Outputs:
   a3_by_trust.csv         geometric means per trust, ratios to the highest-loss trust, shares of the log gap
   a3_stress.csv           the same in four named calendar periods, with each period's 30+ share
   a3_regimes.csv          the same in months of above- against below-median delinquency (the direction test)
+  a3_yield_and_payment.csv  per trust: annualised yield, gross and net charge-off, yield minus loss (recoveries counted
+                          once), payment rate, over 2019-01 to 2026-10 (estimate/cards_price.py, REVIEW round 2 R2-1)
+  a3_payment_regression.csv  net charge-off on the a1 score-mix prediction and payment rate, month FE with and without
+                          trust FE, per shape, and the Synchrony-minus-Amex gap split
   a3_ceiling.csv          per trust: charge-off dollars over the last delinquency bucket a month earlier, the check
                           that conversion is not the fate of late accounts (cards_roll.ceiling; REVIEW.md abs-A-2)
 Run: `uv run absrisk analyze cards [--series ccip]`.
@@ -41,7 +45,7 @@ import pandas as pd
 
 from ..shape import TIERS, default_shapes, load_level, predict_chargeoff
 from . import cards as cards_est
-from . import cards_roll
+from . import cards_price, cards_roll
 
 STRESS_PERIODS = {
     "pre-covid 2019": ("2019-01-01", "2020-02-29"),
@@ -219,6 +223,7 @@ def monthly_mix(mix: pd.DataFrame, monthly: pd.DataFrame) -> pd.DataFrame:
 
 
 A1_OUTPUTS = ("a1_ranking.csv", "a1_straddle.csv", "a1_basis.csv", "a1_product.csv")
+PRICE_OUTPUTS = ("a3_yield_and_payment.csv", "a3_payment_regression.csv")
 A3_OUTPUTS = ("a3_stages.csv", "a3_by_trust.csv", "a3_stress.csv", "a3_regimes.csv", "a3_ceiling.csv")
 
 
@@ -319,6 +324,18 @@ def main(argv: list[str]) -> int:
             out / "a1_straddle.csv", index=False)
         product_sensitivity(monthly, mix, shapes, level, a.series, a.rate, base_pred=pred).to_csv(
             out / "a1_product.csv", index=False)
+    # Price and payment rate: what each trust earns over its loss, and how much of a loss gap payment rate carries
+    _clear(out, PRICE_OUTPUTS)
+    try:
+        cards_price.yield_table(monthly).round(10).to_csv(out / "a3_yield_and_payment.csv", index=False,
+                                                          float_format="%.12g")
+        if not pred.empty:
+            cards_price.payment_rate_regression(monthly, pred).to_csv(out / "a3_payment_regression.csv", index=False,
+                                                                      float_format="%.6g")
+    except Exception as e:  # noqa: BLE001
+        _clear(out, PRICE_OUTPUTS)
+        (out / "a3_yield_and_payment.csv").write_text(f"not computed: {e}\n")
+        failed.append(f"price: {e}")
     # A3: the loss rate factors exactly into entry x progression x conversion; where a trust's advantage sits
     # separates "its accounts rarely get into trouble" from "its accounts survive trouble".
     _clear(out, A3_OUTPUTS)
