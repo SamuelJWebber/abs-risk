@@ -218,7 +218,8 @@ up to 1.47 points under the steep consumer-level shapes.
 - Payment-to-income is a fraction at every sponsor except Capital One, which reports percent; normalised on load,
   with the rule recorded per file. Capital One also reports `recoveredAmount` as negative dollars; `autos/parse.py`
   negates it on parse and `run_autos.load_loans` normalises legacy parquets on load (REVIEW.md abs-B-6). Every
-  published auto rate is a count-based share of loans rather than principal dollars or net of recoveries.
+  published auto rate is a count-based share of loans rather than principal dollars or net of recoveries, except the
+  dollar figures of section 8.
 - Card charge-off bases differ by trust (beginning, average, ending, invested amount) and annualisation differs
   (times twelve, times 365 over days, actual over 365). Kept as reported, never mixed.
 - Citi publishes one charge-off rate and no dollar charge-off row. The rate is net of recoveries (it equals the
@@ -291,3 +292,83 @@ periods that raised every trust's 30+ share. The result is printed on the cards 
 Conversion is a flow over a stock that builds ahead of the charge-offs, so it falls whenever delinquency is
 rising, whoever is paid first, and it moves with the share of charge-offs that never aged through delinquency. So
 this test is weak evidence in either direction and settles nothing on its own.
+
+## 8. Severity and price (TASKS R2-1)
+
+Expected loss is probability of default x exposure at default x loss given default. Sections 1-7 measure the first.
+This section adds the other two and sets the result against price. Code: `estimate/severity.py` (autos, stage b7,
+`b7_*.csv`), `estimate/cards_price.py` (cards, `a3_yield_and_payment.csv`, `a3_payment_regression.csv`). Every
+figure is descriptive.
+
+**Severity sample.** Loans the trust charged off (`exit_type_trust == 'chargeoff'`) with a positive
+`chargeoff_amount`, which is the exposure at default. Zero, negative and missing amounts are dropped and counted per
+deal (`b7_severity_dropped.csv`, 42 of 36,403 on the committed data); no balance is substituted. Gross severity = 1 -
+recovered / charged off. A late buy-back (section 7, "The default event") is a default in the incidence, but the trust
+records no write-off on it, so it takes its cell's exposure ratio and its lender's loss given default.
+
+**Recovery development, cross-sectional.** The loans table holds each charge-off's recoveries summed to its last month
+in the file, not their timing, and every deal ends in July 2026. So the development is read across charge-off
+cohorts: with m = months from the charge-off month to the loan's last month in the file, the dollar-weighted
+recovery rate R(m) of charge-offs that are m months old today stands in for what a younger charge-off will have
+recovered m months on. A saturating curve R(m) = U - (U - R0) exp(-k m) is fitted per lender by least squares weighted
+by charged-off dollars, on month cells with at least 20 charge-offs and m <= 24. The **ultimate recovery** is the fitted
+curve at m = 24, not the asymptote U (recoveries later than two years are not counted, and the asymptote of a slow
+curve is an extrapolation: Exeter's U is 0.65 against 0.57 observed at 15 months). R(24) / R(m) is the chain-ladder
+development factor to ultimate, read off the fitted curve, and R(m+1) / R(m) the age-to-age factor
+(`b7_recovery_curves.csv`). Intervals resample charge-offs within lender (200 draws) and refit.
+
+Assumptions, stated: (1) **stationarity**: every cohort of charge-offs recovers along the same curve, so early and late
+charge-offs are alike. Early-payment defaults, a changing used-car market and deal-to-deal differences in a lender's
+pooled curve all break it. (2) A loan's recoveries are observed until its last month in the file. At every lender
+except AmeriCredit that is the deal's last month. **AmeriCredit drops most charge-offs from its file within a few
+months**, so its old charge-offs still in the file are a selected group, and its curve is weakly identified.
+
+**Held-out check** (`b7_recovery_holdout.csv`). Per deal with at least 200 charge-offs 12 or more months old: fit on
+cells m <= 6 only, predict the dollar-weighted recovery of the m >= 12 charge-offs (the fitted curve at each one's m),
+and compare with what they recovered. The naive prediction is recovery to date of the m <= 6 charge-offs, which is what a
+severity with no development would use. On the committed data the developed estimate is closer at Exeter 2025-1
+(-11.4 points against -15.0) and Santander 2025-1 (-4.0 against -12.2), and further off at AmeriCredit 2024-1 (+16.1
+against +9.4; see assumption 2). That is two of three. Both miss Exeter low: its late recoveries do not show in the
+young cells. The published ultimates use all cells, old ones included.
+
+**Severity drivers** (`b7_severity_drivers.csv`). Charge-offs at least 9 months old; severity (recovery rate clipped to
+[0, 1], count reported) on lender alone, then with LTV bucket (`lender_gap.STRUCTURE_BINS`), new/used, age at
+charge-off, original term and months since charge-off held fixed; WLS on charged-off dollars, HC1 errors; lenders with
+fewer than 50 matured charge-offs are left out (Capital One). It asks whether a captive's lower severity is its
+collateral as recorded. It is not: Honda's and Toyota's gaps to Santander do not shrink at constant structure. What
+remains (brand resale values, remarketing practice, unrecorded vehicle features) this design cannot separate.
+
+**Dollar expected loss** (`b7_dollar_loss.csv`). Per lender x 20-point bucket at 12 months of loan age:
+
+    net loss per originated dollar = CIF_$(12) x (charged-off principal / original amount, among the cell's
+                                     trust charge-offs; the lender's ratio below 20 charge-offs) x (1 - ultimate)
+
+CIF_$ is the Aalen-Johansen default incidence of section 1 with loans weighted by original amount. The risk-set floor
+still counts loans (50 at risk), so dollar weights never let a thin month in. The usable cells, the 10-default rule for
+the lower end of a ratio, and late-entry blanking (first observed age past 6) are b1's, so the dollar ratio
+(`b7_dollar_gap.csv`) compares the same cells as the count ratio. Its count median reproduces the published one
+exactly (tested). Intervals resample loans within lender and refit the incidence, the exposure ratio and the recovery
+curve on each draw. Late-entry blanking removes the captives and Capital One from the 12-month dollar comparison, so it
+covers fewer buckets than the count one; `median_same_buckets` gives the count ratio over those buckets.
+
+**Spread over loss, autos** (`b7_spread_over_loss.csv`). Median APR of the cell's loans minus annualised net loss, with
+annualised = 12-month net loss x 12 / exposure months, and exposure months = the ages 1..12 with at least 50 loans at
+risk. It is **not a profit**: no funding cost, servicing cost, dealer participation, prepayment or fee income. The loss
+is first-year loss, which for auto loans is below the lifetime annual average, and it is per originated dollar while
+APR accrues on an amortising balance. Both make the spread look wider than it is.
+
+**Cards against price.** Per trust over 2019-01 to 2026-10, each printed annual rate is converted back to the period by
+the trust's own annualisation (x12: r / 12; x365_over_days and actual_365: r x days / 365, days since the previous
+report), averaged geometrically, and re-annualised as 12 x (geometric mean - 1). Yields are taken to share the
+charge-off rows' annualisation (no certificate prints a yield formula). Every yield column is gross, but Synchrony,
+Bank of America and Amex count recoveries inside it, so their loss subtracted is the gross charge-off rate (recoveries
+counted once). Chase and Citi subtract the net rate from a yield without recoveries. COMET's label does not say, so it
+is on the net rate and flagged `unverified`. `spread_naive` (yield minus net for all) is kept beside it.
+
+**Payment rate and the card residual.** Net charge-off on the a1 score-mix prediction and the monthly payment rate,
+pooled over trust-months, month fixed effects, Driscoll-Kraay errors, per loss curve; and again with trust fixed
+effects. With six trusts the cross-trust payment-rate slope rests on six trust averages. Its interval is not a usable
+measure of uncertainty, so the result is reported as an accounting of the Synchrony-minus-Amex gap (`gap_share`).
+With trust effects the slope measures months of higher payment rate within a trust. It is near zero and of the other
+sign, so the cross-trust association is a difference between portfolios (transactors against revolvers), not a lever.
+
