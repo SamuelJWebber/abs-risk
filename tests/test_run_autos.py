@@ -23,7 +23,12 @@ def _full_schema(df: pd.DataFrame, deal: str) -> pd.DataFrame:
     df["commercial"] = False
     df["exit_code"] = np.where(df["exit_type"] == "chargeoff", "4", np.where(df["exit_type"] == "prepay", "1", ""))
     df["max_dpd"] = 0
-    df["chargeoff_amount"] = 0.0
+    co = df["exit_type"] == "chargeoff"
+    # the exit month the survival clock already infers (first period + months observed - 1), written out for b7
+    ex = [(pd.Period("2025-02", "M") + int(k) - 1).to_timestamp(how="end").normalize() for k in df["months_observed"]]
+    df["exit_period"] = pd.Series(ex, index=df.index).where(df["exit_type"] != "censored")
+    df["chargeoff_amount"] = np.where(co, 0.8 * df["orig_amount"], 0.0)        # dollar fields for stage b7
+    df["recovered_amount"] = np.where(co, 0.3 * df["orig_amount"], 0.0)
     return df
 
 
@@ -39,7 +44,9 @@ def test_driver_writes_every_output(tmp_path):
     for name in ("loans_summary.csv", "b1_cif.csv", "b1_at_12.csv", "b1_at_24.csv", "b2_hazard_ratios.csv", "b2_fit.json", "b3_cutoffs.csv", "b3_rd.csv",
                  "b1_cohort_at_12.csv", "b1_cohort_at_24.csv", "b3_rd_bandwidths.csv", "b1_gap.csv",
                  "b1_late_repurchase.csv", "b1_fixed_pairs.csv", "b1_gap_trust_loss.csv", "b1_at_12_trust_loss.csv",
-                 "b1_at_24_trust_loss.csv"):
+                 "b1_at_24_trust_loss.csv", "b7_recovery.csv", "b7_recovery_curves.csv", "b7_recovery_holdout.csv",
+                 "b7_severity_drivers.csv", "b7_dollar_loss.csv", "b7_dollar_gap.csv", "b7_spread_over_loss.csv",
+                 "b7_severity_dropped.csv", "b7_recovery_deal.csv"):
         assert (out / name).exists(), name
     hr = pd.read_csv(out / "b2_hazard_ratios.csv")
     lender = hr[(hr["spec"] == "score") & (hr["event"] == "chargeoff") & (hr["factor"] == "lender")]

@@ -19,6 +19,7 @@ import pandas as pd
 
 from ..estimate import cards_roll
 from .cards_page import STRESS_ORDER, _gross_residuals, direction_sentences, ends, ends_clause
+from .dollar_section import conclusions_sentence
 from .svg import page, table
 
 
@@ -220,6 +221,9 @@ def build(autos: Path, cards: Path, out: Path) -> Path:
                  f"change the <i>sign</i> of their gap depending on which curve is assumed.{prod_note} The size of anyone's gap is not a "
                  f"finding.</p>")
 
+    dollar = conclusions_sentence(autos, cards)
+    if dollar:
+        h.append(dollar)
     h.append("<h2>What this cannot say</h2>")
     h.append("<p>It cannot say whether a low-loss issuer's late accounts are rescued more or less often than anyone else's. That "
              "is the one place the two stories differ, and the monthly reports do not show it. The prospectuses do state each "

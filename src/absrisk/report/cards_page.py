@@ -11,6 +11,7 @@ import pandas as pd
 
 from ..estimate import cards_roll
 from ..shape.level import data_dir
+from .dollar_section import cards_section
 from .svg import line_chart, page, table
 
 STRESS_ORDER = ("pre-covid 2019", "stimulus 2020-21", "normalising 2022-23H1", "squeeze 2023H2 on")
@@ -710,6 +711,7 @@ def build(results: Path, out: Path) -> Path:
     else:
         h.append("<p class='muted'>Not estimated in this build (see a2_panel.csv).</p>")
 
+    h.extend(cards_section(results, 7))
     h.append("<footer>Code and data: <a href='https://github.com/SamuelJWebber/abs-risk'>github.com/SamuelJWebber/abs-risk</a>. "
              "Row labels, bases and prospectus tables per trust are in design/scout-cards.md.</footer>")
     out.parent.mkdir(parents=True, exist_ok=True)

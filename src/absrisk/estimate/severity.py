@@ -167,6 +167,8 @@ def development(co: pd.DataFrame, by: str = "lender", n_boot: int = N_BOOT, seed
              ultimate (U) with a bootstrap interval over charge-offs, R0, k, lgd = 1 - U, max_m_used."""
     rng = np.random.default_rng(seed)
     cells = development_cells(co, [by], max_m)
+    if cells.empty:
+        raise ValueError("no charge-off with a positive charged-off amount: the recovery development has nothing to fit")
     curves, rows = [], []
     for key, g in cells.groupby(by):
         sub = co[co[by] == key]

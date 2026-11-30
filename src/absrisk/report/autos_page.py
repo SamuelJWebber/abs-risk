@@ -14,6 +14,7 @@ from ..estimate import rd
 from ..estimate.lender_gap import (MIN_AT_RISK, MIN_EVENTS, MIN_LOANS, blank_late_entry_cells, bucket_ratios,  # noqa: F401
                                    first_age_table, pair_ratios, scale_900_lenders, usable_cells)
 from ..estimate.survival import MAX_FIRST_AGE, MIN_RISK_SET, POOL_OFFSET
+from .dollar_section import autos_section
 from .svg import forest_chart, line_chart, page, table
 
 ORDINAL = {1: "second", 2: "third", 3: "fourth", 4: "fifth", 5: "sixth", 6: "seventh", 7: "eighth"}
@@ -31,8 +32,8 @@ SCOPE = ("These are loans inside public auto ABS trusts, not the lenders' whole 
          "buys such loans back instead of charging them off, and the trust records no loss on them. Tables, charts and "
          "files labelled charge-off carry this definition, and where a headline figure changes with it the "
          "charge-off-only figure is given beside it. Every default and charge-off rate on this page is a count-based "
-         "share of loans, not principal dollars or net of recoveries (the loan-level charge-off and recovery dollar "
-         "fields in the committed tables are unused here). "
+         "share of loans, not principal dollars or net of recoveries, except in section 7, which measures losses in "
+         "dollars from the loan-level charge-off and recovery fields. "
          "Scores are the score type the sponsor reports (FICO at most captives, a bureau score at Santander, VantageScore "
          "at Exeter for 98.9% of its pool; in Exeter's prospectus the same pool averages 582 on VantageScore and 562 on "
          "FICO, and at CarMax a joint loan's score is the average of the two co-borrowers' FICO scores, truncated to an "
@@ -904,6 +905,7 @@ def build(results: Path, out: Path, deals_csv: Path | None = None) -> Path:
     h.append("<p>Nothing here observes a person's card and auto loan together, so it says nothing about which one they pay "
              "first. It says how default varies with lender and loan size at a fixed score in one product where the loan-level "
              "data is public. The score-shape of default from section 2 is one of the three candidate shapes used on the cards page.</p>")
+    h.extend(autos_section(results, 7))
     h.append("<footer>Code and data: <a href='https://github.com/SamuelJWebber/abs-risk'>github.com/SamuelJWebber/abs-risk</a>. "
              "Every number traces to a filing accession recorded in the build manifest. What each estimate can carry: "
              "<a href='https://github.com/SamuelJWebber/abs-risk/blob/main/design/methods.md'>design/methods.md</a>.</footer>")
