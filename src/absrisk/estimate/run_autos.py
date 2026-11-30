@@ -22,6 +22,10 @@ Outputs (all CSV unless noted):
   b3_rd.csv                  density test, first stage and outcome RD at each flagged cutoff
   b1_cohort_at_12.csv, b1_cohort_at_24.csv   the B1 cuts inside one origination year at a time
   b3_rd_bandwidths.csv       outcome RD at 0.5-2x the MSE-optimal bandwidth, usable cutoffs only
+  b7_*.csv                   losses in dollars (estimate/severity.py, stage b7): severity sample and drops, recovery
+                             development by lender and deal with its held-out check, severity drivers, dollar expected
+                             loss per lender x bucket (b7_dollar_loss), the lender ratio on both bases (b7_dollar_gap),
+                             and median APR minus annualised loss (b7_spread_over_loss)
 Default definition (REVIEW.md abs-A-1): every table counts a charge-off or a buy-back of a loan that had been 90 or more
 days late (`survival.as_defaults`); the columns are still named chargeoff. The *_trust_loss files count charge-offs only.
 Result-file prefixes predate the task board: b1_* is TASKS B3, b2_* is B4, b3_* is B5, b6_* is the entry/roll split.
@@ -39,7 +43,7 @@ import numpy as np
 import pandas as pd
 
 from ..autos.parse import CAPONE_LENDERS
-from . import decompose, hazard, lender_gap, rd, survival
+from . import decompose, hazard, lender_gap, rd, severity, survival
 
 # securitization floors and cliffs that are selection, not pricing (design/scout-autos.md §6, §11)
 KNOWN_SELECTION_CUTOFFS = {"carmax": {650}, "toyota": {620}, "exeter": {640}, "americredit": {640}}
@@ -395,7 +399,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="absrisk analyze autos")
     ap.add_argument("--in", dest="in_dir", default="data/autos")
     ap.add_argument("--out", default="data/results/autos")
-    ap.add_argument("--skip", default="", help="comma list of stages to skip: b1,b1c,b2,b2x,b3,b3bw,b6")
+    ap.add_argument("--skip", default="", help="comma list of stages to skip: b1,b1c,b2,b2x,b3,b3bw,b6,b7")
     a = ap.parse_args(argv)
     warnings.filterwarnings("ignore")
     out = Path(a.out)
@@ -417,5 +421,7 @@ def main(argv: list[str]) -> int:
         run_b3_bandwidths(loans, out)
     if "b6" not in skip:
         run_b6(loans, out)
+    if "b7" not in skip:
+        severity.run_b7(loans, out)
     print(f"wrote results to {out} for {len(loans):,} loans in {loans['deal'].nunique()} deals", file=sys.stderr)
     return 0

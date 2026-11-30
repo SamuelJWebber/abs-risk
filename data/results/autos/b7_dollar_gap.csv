@@ -1,0 +1,14 @@
+basis,stat,lo,worst,best,worst_rate,best_rate,ratio,n_lenders,range_lo,range_hi,n_boot,lo95,hi95
+count,bucket,660,santander,carmax,0.07253144104,0.006263660199,11.57972156,6,,,,,
+count,bucket,680,santander,carmax,0.06673117865,0.004967824309,13.43267686,5,,,,,
+count,bucket,700,exeter,carmax,0.06242739106,0.004014023217,15.55232436,6,,,,,
+count,bucket,720,santander,carmax,0.04040690997,0.001803407581,22.40586675,5,,,,,
+count,bucket,740,santander,carmax,0.06951911601,0.003253902852,21.36484068,5,,,,,
+count,bucket,760,santander,,0.05485330721,,,5,,,,,
+count,bucket,780,honda,,0.001712328767,,,4,,,,,
+count,median,,,,,,15.55232436,5,11.57972156,22.40586675,0,,
+dollar,bucket,660,santander,carmax,0.03026842455,0.003186856124,9.497894908,4,,,,,
+dollar,bucket,680,santander,carmax,0.02826887642,0.002443877582,11.56722277,3,,,,,
+dollar,bucket,700,santander,carmax,0.0221173194,0.001888938355,11.70886246,3,,,,,
+dollar,median,,,,,,11.56722277,3,9.497894908,11.70886246,200,9.697210617,21.71738477
+count,median_same_buckets,,,,,,13.43267686,3,11.57972156,15.55232436,0,,

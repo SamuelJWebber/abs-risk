@@ -1,0 +1,11 @@
+deal,lender,n_chargeoff,dropped_zero,dropped_negative,dropped_missing
+amcar-2024-1,americredit,9550,2,0,0
+carmax-2025-1,carmax,684,0,0,5
+carmax-2026-2,carmax,37,0,0,0
+copar-2025-1,capone,223,0,0,0
+exeter-2025-1,exeter,9611,0,0,0
+exeter-2025-5,exeter,3356,6,0,0
+honda-2025-1,honda,611,0,0,0
+sdart-2025-1,santander,10744,29,0,0
+sdart-2026-1,santander,1007,0,0,0
+toyota-2025-a,toyota,580,0,0,0
