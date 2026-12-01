@@ -179,3 +179,17 @@ def test_autos_page_states_rates_are_loan_counts_not_dollars():
     """REVIEW.md abs-B-6: say once that the autos page rates are count-based shares of loans, not dollars."""
     t = _text((DOCS / "autos.html").read_text(encoding="utf-8"))
     assert "count-based share of loans, not principal dollars or net of recoveries" in t
+
+
+def test_autos_rank_section_agrees_with_b8():
+    """TASKS R2-2: the held-out Gini sentences on the autos page are read from b8_rank_order.csv."""
+    from absrisk.report import rank_section
+    ro = pd.read_csv(AUTOS / "b8_rank_order.csv")
+    t = _text((DOCS / "autos.html").read_text(encoding="utf-8"))
+    assert "Does the score rank risk?" in t
+    p = rank_section.primary(ro)
+    a = p[p["model"] == "a_score"].set_index("lender")
+    for lender in ("exeter", "honda"):
+        r = a.loc[lender]
+        assert f"{lender} {r['gini']:.2f} ({r['gini_lo95']:.2f} to {r['gini_hi95']:.2f})" in t
+    assert set(p["split"][p["lender"].isin(["carmax", "exeter", "santander"])]) == {"out_of_time"}

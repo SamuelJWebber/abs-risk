@@ -54,9 +54,11 @@ def _wide(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def weak_lenders(ro: pd.DataFrame) -> list[str]:
+    """Lenders whose held-out score-only Gini (primary split) is below WEAK_GINI. The threshold is a wording rule
+    chosen after scoring (methods.md 9.3); the numbers are printed beside it."""
     p = primary(ro)
     a = p[p["model"] == "a_score"]
-    return sorted(a[a["gini_hi95"] < WEAK_GINI]["lender"].tolist())
+    return sorted(a[a["gini"] < WEAK_GINI]["lender"].tolist())
 
 
 def headline_note(results: Path) -> str:
@@ -72,7 +74,7 @@ def headline_note(results: Path) -> str:
     strong = a[a["gini_lo95"] >= 0.3].index.tolist()
     return ("<b>At lenders where the bureau score ranks risk weakly, 'same score' compares unlike borrowers.</b> On loans "
             "the model never saw, the score alone gives a Gini of "
-            + ", ".join(f"{a.loc[l, 'gini']:.2f} at {escape(l)}" for l in weak)
+            + ", ".join(f"{_g(a.loc[l])} at {escape(l)}" for l in weak)
             + (", against " + ", ".join(f"{a.loc[l, 'gini']:.2f} at {escape(l)}" for l in strong) if strong else "")
             + ". Inside a subprime shelf the score barely orders who defaults, so two loans in one 20-point bucket at "
               "different lenders need not be alike in risk; the lender's own price orders them far better "
@@ -121,8 +123,13 @@ def autos_section(results: Path, number: int = 8) -> list[str]:
                  "Score-only Gini: " + ", ".join(f"{escape(l)} {_g(a.loc[l])}" for l in prime) + "; against "
                  + ", ".join(f"{escape(l)} {_g(a.loc[l])}" for l in sub) + ". "
                  "At the subprime lenders the APR alone ranks better than the score: "
-                 + ", ".join(f"{escape(l)} {_g(b.loc[l])}" for l in sub) + ". At the prime lenders it is the other way "
-                 "round, or close.</p>")
+                 + ", ".join(f"{escape(l)} {_g(b.loc[l])}" for l in sub) + ". At the prime lenders APR alone gives "
+                 + ", ".join(f"{escape(l)} {b.loc[l, 'gini']:.2f}" for l in prime)
+                 + (": below the score at " + ", ".join(escape(l) for l in prime if b.loc[l, 'gini'] < a.loc[l, 'gini'])
+                    if any(b.loc[l, 'gini'] < a.loc[l, 'gini'] for l in prime) else "")
+                 + (", above it at " + ", ".join(escape(l) for l in prime if b.loc[l, 'gini'] >= a.loc[l, 'gini'])
+                    if any(b.loc[l, 'gini'] >= a.loc[l, 'gini'] for l in prime) else "")
+                 + ". Structure (PTI, LTV, amount, term) adds to the score everywhere (b8_model_gains.csv).</p>")
     g = gains.merge(p[["lender", "split"]].drop_duplicates(), on=["lender", "split"])
     ga = g[(g["model"] == "c_score_apr") & (g["against"] == "a_score")].set_index("lender")
     ge = g[(g["model"] == "e_structure_apr") & (g["against"] == "d_score_structure")].set_index("lender")
@@ -158,8 +165,8 @@ def autos_section(results: Path, number: int = 8) -> list[str]:
                  f"Toyota {_g(tb)} ({int(tb['n_defaults']) if tb is not None else 0}). Exeter minus captive: "
                  f"{dsent(band, 'hash_70_30')}. The captives' band intervals are wide because few of their loans sit "
                  "there. Even so, inside the same band the score separates captive defaults and barely separates "
-                 "Exeter's. Exeter's score is VantageScore and the captives' is FICO, so this is also a comparison "
-                 "of scores, not only of borrowers.</p>")
+                 "Exeter's. Exeter's score is VantageScore, Toyota's FICO Auto Score 8 and Honda's an unnamed bureau "
+                 "score, so this is also a comparison of scores, not only of borrowers.</p>")
 
     # --- transfer
     allr = tf[tf["group"] == "all"].set_index("lender")
@@ -182,6 +189,7 @@ def autos_section(results: Path, number: int = 8) -> list[str]:
                            "pool_months": "{:.0f}", "b2_terms_or": "{:.2f}"}))
     h.append("</div></div>")
     dec = tf[tf["group"].str.match(r"d\d\d")].copy()
+    slope = []
     if not dec.empty:
         dec["decile"] = dec["group"].str[1:].astype(int)
         series = [{"name": l, "x": g["decile"].tolist(), "y": g["o_e"].tolist()}
@@ -194,7 +202,6 @@ def autos_section(results: Path, number: int = 8) -> list[str]:
         w = dec.pivot_table(index="decile", columns="lender", values="o_e").reset_index()
         h.append(table(w, fmt={c: "{:.2f}" for c in w.columns if c != "decile"}))
         h.append("</div></div>")
-        slope = []
         for l, g in dec.groupby("lender"):
             g = g.sort_values("decile")
             lo_, hi_ = g.head(3), g.tail(3)
@@ -214,9 +221,17 @@ def autos_section(results: Path, number: int = 8) -> list[str]:
                  "lender's own intercept against one reference lender in a model that also knows every other lender. "
                  "The O/E asks how wrong a model is that has never seen the lender. Disagreements in size come from the "
                  "reference (Santander is among the worst; the pooled six are a blend weighted to the large subprime "
-                 "deals) and from the score scale. A pooled score slope fitted mostly on subprime loans, where the score "
-                 "barely ranks, predicts too little default at low scores and too much at high ones for a lender whose "
-                 "score ranks steeply.</p>")
+                 "deals), from the shorter window at Capital One (its deal reaches seven months in the pool, its loans "
+                 "enter at about 13 months of age) and from the score scale: the decile pattern above shows the pooled "
+                 "score slope is too flat for the captives and too steep for the subprime lenders, whose top-decile "
+                 "loans default far more than other lenders' loans at the same score."
+                 + (f" Capital One's O/E goes from {cap[1]:.2f} in its bottom three deciles to {cap[2]:.2f} in its top "
+                    f"three on {int(allr.loc['capone', 'observed'])} defaults, so its overall O/E of "
+                    f"{allr.loc['capone', 'o_e']:.2f} is a slope mismatch at the top of the scale, not evidence that its "
+                    "borrowers are worse at the same score; the odds ratio, which fits Capital One's own intercept, "
+                    f"is {allr.loc['capone', 'b2_terms_or']:.2f}."
+                    if (cap := next((x for x in slope if x[0] == "capone"), None)) is not None else "")
+                 + "</p>")
     h.append("<p class='muted'>What this does not say. These are twelve-month, early-life rankings from one or two "
              "2024-2026 deals per lender, ending July 2026. A ranking that holds in the first year need not hold over "
              "the life of the loan or through a downturn. The out-of-time test deals are young: CarMax 2026-2 has "
