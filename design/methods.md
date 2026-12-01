@@ -372,3 +372,66 @@ measure of uncertainty, so the result is reported as an accounting of the Synchr
 With trust effects the slope measures months of higher payment rate within a trust. It is near zero and of the other
 sign, so the cross-trust association is a difference between portfolios (transactors against revolvers), not a lever.
 
+
+## 9. Does the score rank risk? Held-out discrimination and lender transfer (TASKS R2-2)
+
+### 9.1 Protocol (frozen before any test set was scored)
+
+Written and committed before `estimate/rank_order.py` scored a single test loan. Changes after that commit are listed
+in 9.3 with the reason, and the frozen version stays in git history.
+
+**Event and window.** Default = `survival.as_defaults` (a charge-off, or a buy-back after 90 days late). The clock is
+`survival.ages` with `pool_offset = POOL_OFFSET` (3): a loan is at risk from its fourth month in the trust. The window
+is 12 months of exposure from there (pool months 3 to 14). Every other exit censors (cause-specific hazard). Loans
+that leave before pool month 3 never enter. Commercial loans are already dropped by `run_autos.load_loans`.
+
+**Model.** A discrete-time logit for default in a loan-month, fitted on the training loans' loan-months in the
+window: time terms (`hazard.AGE_BINS` dummies for months since origination, and pool-month dummies 3-5 / 6-8 / 9+)
+plus the model's covariates. Continuous covariates enter as linear splines with knots at the training quartiles,
+clipped to the training 1st-99th percentiles; a missing value takes the training median plus a missing indicator.
+Covariates: score; APR (`orig_apr`); log amount; PTI; LTV; term; used (new_used == 2). A loan-month likelihood with
+a constant hazard inside each (loan, age bin, pool bin) segment is fitted as a binomial with n = months, which is
+the same likelihood. A ridge of 1e-6 on standardised columns, for numerical stability only.
+
+Five models: (a) score; (b) APR; (c) score + APR; (d) score + structure (amount, PTI, LTV, term, used);
+(e) (d) + APR. APR is the lender's own price: here it measures what the lender knew beyond the bureau score and the
+contract terms. It is a mediator in the hazard ladder (section 2) and is not used as a causal control.
+
+**Ranking and metric.** Each model ranks a loan by its covariate index (the linear predictor without the time terms),
+so a model is judged on what it knows about the borrower and the loan, not on the clock. Concordance C: for every
+deal and calendar month, each loan that defaults that month is compared with each loan at risk that month in the same
+deal that does not; C is the share of such pairs ranked the right way (ties count one half), pooled over months by
+the number of pairs. It is Heagerty and Zheng's incident/dynamic AUC integrated over the window; it uses only loans
+under observation, so censoring and late entry need no weights. Gini = 2C - 1. KS = the largest gap between the
+distribution of the index among defaults (at their default month) and among non-default loan-months in the window.
+Intervals: 200 bootstrap draws of test loans (with replacement, within deal), percentile 95%; they are conditional
+on the fitted model (training noise is not in them).
+
+**Splits.**
+- Out-of-time (lenders with two deals): fit on the older deal, score the newer one: CarMax 2025-1 -> 2026-2,
+  Exeter 2025-1 -> 2025-5, Santander 2025-1 -> 2026-1. The newer deals have short histories (4, 8 and 6 months to
+  July 2026), so their test windows are pool months 3 to 3, 7 and 5. CarMax 2026-2 has about 30 defaults in that
+  window; its intervals will be wide, and it is reported, not dropped.
+- 70/30 split for every lender: a loan is in the test set when the first eight hex digits of
+  SHA-256("r2-held-out|" + deal + "|" + asset_id), read as an integer and divided by 16^8, are below 0.30. This is the
+  primary split for the four one-deal lenders (AmeriCredit, Capital One, Honda, Toyota) and a check for the other
+  three, where it uses all of the lender's deals.
+
+**Lender transfer.** Model (d) with time terms is fitted on all loans of six lenders and applied to the seventh.
+Expected defaults E = the sum of predicted hazards over the left-out lender's at-risk loan-months in the window;
+observed O = its defaults there. O/E overall and by the lender's own score decile, with 200-draw loan-bootstrap
+intervals. Per decile also the 12-month (or as far as the lender's data reach) cumulative default, observed
+(1 - prod(1 - O_t / N_t) over pool months) and predicted (the same with the mean predicted hazard), both
+cause-specific, ignoring competing exits. The score enters as if one scale fitted every lender: that is the premise
+of "same score, different lender" and is what the O/E tests. O/E is set beside b2's terms-specification lender odds
+ratio; the two use different references (the other six pooled, against Santander) and b2 also holds origination
+quarter fixed, so they are compared by direction and rank, not by size.
+
+**Exeter against the captives.** Model (a) Gini at Exeter (out-of-time, and the 70/30 split of its two deals) against
+Honda and Toyota (70/30), with a bootstrap interval on each difference (independent draws). Because Gini falls
+when the score range is narrower and Exeter's pools since 2025-2 exclude bureau scores of 640 and up, the same
+comparison is repeated on loans scored 560 to 679 in every lender's test set (a common band chosen now, before
+scoring, as the band where all three have loans).
+
+**Acceptance.** Out-of-time Gini with intervals for three lenders x five models; transfer for all seven lenders;
+the Exeter-captive comparison with intervals; the suite passes. All metrics are held-out; none is in-sample.
