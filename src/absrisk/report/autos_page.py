@@ -15,6 +15,7 @@ from ..estimate.lender_gap import (MIN_AT_RISK, MIN_EVENTS, MIN_LOANS, blank_lat
                                    first_age_table, pair_ratios, scale_900_lenders, usable_cells)
 from ..estimate.survival import MAX_FIRST_AGE, MIN_RISK_SET, POOL_OFFSET
 from .dollar_section import autos_section
+from . import rank_section
 from .svg import forest_chart, line_chart, page, table
 
 ORDINAL = {1: "second", 2: "third", 3: "fourth", 4: "fifth", 5: "sixth", 6: "seventh", 7: "eighth"}
@@ -740,8 +741,11 @@ def build(results: Path, out: Path, deals_csv: Path | None = None) -> Path:
              f"{int(summary['n_loans'].sum()):,} loans in {len(summary)} deals from {summary['lender'].nunique()} lenders.</p>")
     h.append(f"<div class='note'>{escape(SCOPE)}</div>")
     h.append("<h2>What the data says</h2>")
-    for line in _headlines(gap, hr, rdres, baseline=fit.get("baseline"), bw=bw, summary=summary, li=li, fit=fit,
-                           extra=extra):
+    lines = _headlines(gap, hr, rdres, baseline=fit.get("baseline"), bw=bw, summary=summary, li=li, fit=fit, extra=extra)
+    note = rank_section.headline_note(results)       # under the headline lender ratio (TASKS R2-2)
+    if note:
+        lines = lines[:1] + [note] + lines[1:]
+    for line in lines:
         h.append(f"<p>{line}</p>")
     h.append(f"<div class='note'>{KIND}</div>")
 
@@ -906,6 +910,7 @@ def build(results: Path, out: Path, deals_csv: Path | None = None) -> Path:
              "first. It says how default varies with lender and loan size at a fixed score in one product where the loan-level "
              "data is public. The score-shape of default from section 2 is one of the three candidate shapes used on the cards page.</p>")
     h.extend(autos_section(results, 7))
+    h.extend(rank_section.autos_section(results, 8))
     h.append("<footer>Code and data: <a href='https://github.com/SamuelJWebber/abs-risk'>github.com/SamuelJWebber/abs-risk</a>. "
              "Every number traces to a filing accession recorded in the build manifest. What each estimate can carry: "
              "<a href='https://github.com/SamuelJWebber/abs-risk/blob/main/design/methods.md'>design/methods.md</a>.</footer>")
