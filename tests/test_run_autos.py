@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from absrisk.estimate import run_autos
+from absrisk.estimate import rank_order, run_autos
 from tests.test_estimate import make_loans
 
 
@@ -32,7 +32,8 @@ def _full_schema(df: pd.DataFrame, deal: str) -> pd.DataFrame:
     return df
 
 
-def test_driver_writes_every_output(tmp_path):
+def test_driver_writes_every_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(rank_order, "N_BOOT", 5)                     # stage b8's bootstrap, kept short here
     a = _full_schema(make_loans(n=15000, seed=11, h_co=0.01, lender="alpha"), "alpha-2025-1")
     b = _full_schema(make_loans(n=15000, seed=12, h_co=0.02, lender="beta"), "beta-2025-1")
     b["orig_apr"] = np.where(b["score"] >= 640, b["orig_apr"] - 0.04, b["orig_apr"])   # a pricing cutoff at 640
@@ -46,7 +47,8 @@ def test_driver_writes_every_output(tmp_path):
                  "b1_late_repurchase.csv", "b1_fixed_pairs.csv", "b1_gap_trust_loss.csv", "b1_at_12_trust_loss.csv",
                  "b1_at_24_trust_loss.csv", "b7_recovery.csv", "b7_recovery_curves.csv", "b7_recovery_holdout.csv",
                  "b7_severity_drivers.csv", "b7_dollar_loss.csv", "b7_dollar_gap.csv", "b7_spread_over_loss.csv",
-                 "b7_severity_dropped.csv", "b7_recovery_deal.csv"):
+                 "b7_severity_dropped.csv", "b7_recovery_deal.csv", "b8_rank_order.csv", "b8_model_gains.csv",
+                 "b8_exeter_vs_captives.csv", "b8_transfer.csv"):
         assert (out / name).exists(), name
     hr = pd.read_csv(out / "b2_hazard_ratios.csv")
     lender = hr[(hr["spec"] == "score") & (hr["event"] == "chargeoff") & (hr["factor"] == "lender")]
