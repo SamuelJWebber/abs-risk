@@ -435,3 +435,34 @@ scoring, as the band where all three have loans).
 
 **Acceptance.** Out-of-time Gini with intervals for three lenders x five models; transfer for all seven lenders;
 the Exeter-captive comparison with intervals; the suite passes. All metrics are held-out; none is in-sample.
+
+### 9.2 Results (seen on the data; b8_*.csv, 200 draws)
+
+Held-out score-only Gini (primary split; 95% interval): Honda 0.64 (0.58-0.71), CarMax 0.56 out of time (0.41-0.70;
+31 test defaults), Toyota 0.56 (0.47-0.62), Capital One 0.21 (0.08-0.35; 57 defaults), AmeriCredit 0.13 (0.10-0.16),
+Santander 0.06 out of time (0.03-0.08), Exeter 0.01 out of time (-0.01 to 0.03). APR alone: Santander 0.45, Exeter 0.29,
+AmeriCredit 0.29, CarMax 0.72, Honda 0.55, Toyota 0.43, Capital One 0.46. Structure adds to the score at every lender
+(interval clear of zero at all seven). APR adds to score + structure, clear of zero, at Santander (+0.18), Exeter
+(+0.09) and AmeriCredit (+0.05). It adds nothing measurable at the four prime lenders. Exeter minus captive, score
+only: -0.63 against Honda and -0.55 against Toyota over the whole range. On the 560-679 band it is -0.36 (-0.50 to
+-0.23) and -0.19 (-0.36 to -0.02), on 52 and 37 captive test defaults. Leave-one-lender-out O/E: Honda 0.36, CarMax
+0.37, Toyota 0.49, AmeriCredit 0.86, Santander 1.21, Capital One 1.25, Exeter 1.29. Rank correlation with b2's terms
+odds ratios: 0.86 (seven lenders). Capital One is the outlier. Its O/E rises from about 0.9 in the bottom deciles to 3 in
+the top decile, on 177 defaults in a 7-month window. The top score decile at Santander and Exeter defaults 4.2 and 2.7
+times what the pooled model predicts (AmeriCredit 1.3). So the pooled score slope is too steep for them and too flat
+for Honda, whose O/E falls from 0.39 to 0 (no defaults) across its deciles.
+
+Reading. These are descriptive, predictive statements about the first twelve months in the pool, not causal ones.
+Inside the subprime shelves the bureau score hardly orders who defaults, and the lender's price does. Inside the prime
+shelves the score orders well. So a same-bucket lender ratio compares borrowers who are alike on the score but, at the
+subprime lenders, not alike on what drives default. Range restriction explains part of Exeter's low Gini, but not
+all: the gap to the captives survives the common band. A different score (VantageScore at Exeter) is not separable
+from a different population here.
+
+### 9.3 Changes after the freeze
+
+- Added `b8_model_gains.csv`: paired Gini differences between models on the same bootstrap draws. It is an extra
+  table on the frozen models and splits. Nothing in 9.1 changed.
+- The page calls a lender's ranking "weak" when its score-only Gini point estimate is below 0.15
+  (`report/rank_section.WEAK_GINI`). That wording rule was chosen after scoring, and the numbers are printed beside it.
+- The branch is `claude/r2-held-out-ranking` (the dispatch's name), not the work order's `claude/r2-rank-order`.
