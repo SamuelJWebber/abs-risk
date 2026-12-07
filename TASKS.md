@@ -1,5 +1,8 @@
 # Task board
 
+**Paused 2026-12-07: fixes only.** No new study and no new filings until the owner says otherwise. The open findings
+and the considered-but-not-ordered items are at the top of HANDOFF.md.
+
 One bounded task per session. Each has a pass condition written before work starts.
 Status: `todo` | `doing` | `done YYYY-MM-DD` | `blocked (why)`.
 
