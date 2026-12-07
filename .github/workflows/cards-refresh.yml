@@ -12,7 +12,13 @@ name: cards-refresh
 #
 # Alert contract (absrisk cards check): the run fails, after committing what did parse, when the parse-failure log
 # gained a filing the committed copy does not list or when a trust's latest month trails the newest trust's by
-# more than one month. A failed run is what makes GitHub send the "Run failed" email.
+# more than one month, or when no trust has a month within two of the run's date (every trust stopped at once). A
+# failed run is what makes GitHub send the "Run failed" email.
+#
+# Receipt (added 2026-12-07): every run appends to its summary page when it was due and started, what it covered,
+# what the check said and what it committed, with the push confirmed (src/absrisk/cards/receipt.py). GitHub starts
+# this schedule 8 to 22 hours late (seven runs, 2026-11-12 to 2026-12-04); nothing here depends on the hour, so the
+# lag is printed and warned about past a day, not failed on. An empty run (a trust with no filings listed) fails.
 
 on:
   workflow_dispatch:
@@ -36,6 +42,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
+      - name: Note the start time for the receipt
+        run: echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -58,9 +66,10 @@ jobs:
       - name: Keep the committed parse-failure log for the alert check
         run: git show HEAD:data/cards_parse_failures.csv > "$RUNNER_TEMP/failures_before.csv" || true
       - name: Fetch 10-D filings and prospectuses
+        shell: bash                        # bash -eo pipefail: tee must not hide a failed fetch
         env:
           ABSRISK_CONTACT: ${{ secrets.ABSRISK_CONTACT }}
-        run: uv run absrisk cards fetch --since 2019-01-01 --raw raw/cards
+        run: uv run absrisk cards fetch --since 2019-01-01 --raw raw/cards 2>&1 | tee "$RUNNER_TEMP/fetch.txt"
       - name: Parse monthly rows
         run: uv run absrisk cards parse --raw raw/cards --out data/cards_monthly.csv
       - name: Parse composition tables
@@ -71,7 +80,11 @@ jobs:
       - name: Alert check (new parse failures, trusts falling behind)
         id: alert
         continue-on-error: true
-        run: uv run absrisk cards check --failures-before "$RUNNER_TEMP/failures_before.csv"
+        shell: bash                        # bash -eo pipefail: tee must not hide a failed check
+        run: |
+          today="$(date -u +%F)"
+          uv run absrisk cards check --failures-before "$RUNNER_TEMP/failures_before.csv" --as-of "$today" 2>&1 \
+            | tee "$RUNNER_TEMP/check.txt"
       - name: Rebuild card results and pages when the tables changed
         env:
           FORCE_REBUILD: ${{ inputs.rebuild && 'true' || 'false' }}
@@ -98,11 +111,22 @@ jobs:
           git config user.email "abs-risk-bot@users.noreply.github.com"
           # composition rewrites the crosswalk too; stage every tracked output so the rebase has a clean tree
           git add -A data crosswalks docs
-          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          if git diff --cached --quiet; then echo "no changes" | tee "$RUNNER_TEMP/commit.txt"; exit 0; fi
           git commit -m "cards-refresh: monthly rows and composition from run ${{ github.run_id }}"
           git status --porcelain
           git pull --rebase --autostash origin main
           git push origin HEAD:main
+          remote="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$remote" != "$(git rev-parse HEAD)" ]; then
+            echo "pushed $(git rev-parse HEAD), but origin main is ${remote:-unreadable}" | tee "$RUNNER_TEMP/commit.txt"
+            exit 1
+          fi
+          echo "pushed $(git rev-parse --short HEAD), confirmed on origin main" | tee "$RUNNER_TEMP/commit.txt"
+      - name: Receipt
+        if: always()
+        run: >-
+          python3 src/absrisk/cards/receipt.py --event "${{ github.event_name }}" --started "$STARTED"
+          --dir "$RUNNER_TEMP" --summary "$GITHUB_STEP_SUMMARY"
       - name: Fail the run if the alert check failed
         if: steps.alert.outcome == 'failure'
         run: |

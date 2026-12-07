@@ -15,7 +15,8 @@ import pandas as pd
 import pytest
 
 from absrisk.cards import main
-from absrisk.cards.check import new_failures, read_failure_log, run_check, stale_mixes, trailing_trusts
+from absrisk.cards.check import (calendar_lag, new_failures, read_failure_log, run_check, stale_mixes,
+                                 trailing_trusts)
 
 FIX = Path(__file__).parent / "fixtures" / "cards"
 BOFA = FIX / "bofa" / "0001140361-26-033313"          # 10-D, period 2026-07-31
@@ -41,6 +42,18 @@ def test_a_trust_two_months_behind_fails_and_one_month_does_not():
     res = run_check(m, [], [])
     assert not res.ok and "c ends at 2026-07, 2 months behind" in res.failures[0]
     assert run_check(m[m["trust"] != "c"], [], []).ok
+
+
+def test_every_trust_stopping_together_fails_only_against_a_date():
+    """The limit case the between-trust lag cannot see: no trust has a new month, so none trails another."""
+    m = _monthly([("a", "2026-10-31"), ("b", "2026-10-31")])
+    assert calendar_lag(m, "2026-12-07") == ("2026-10", 2)
+    assert run_check(m, [], [], as_of="2026-12-07").ok              # December, before the mid-month 10-Ds
+    assert run_check(m, [], [], as_of="2026-12-31").ok              # November's filings late, not yet a whole month
+    res = run_check(m, [], [], as_of="2027-01-02")
+    assert not res.ok and "newest month of any trust is 2026-10, 3 months before 2027-01-02" in res.failures[0]
+    assert run_check(m, [], []).ok                                  # no date given: the calendar is not checked
+    assert not run_check(_monthly([]), [], [], as_of="2026-12-07").ok
 
 
 def test_an_old_score_mix_is_a_warning_not_a_failure():

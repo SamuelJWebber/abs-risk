@@ -50,6 +50,9 @@ def main(argv: list[str]) -> int:
     p.add_argument("--composition", default="data/cards_composition.csv", type=Path)
     p.add_argument("--max-lag-months", type=int, default=None)
     p.add_argument("--max-mix-age-months", type=int, default=None)
+    p.add_argument("--as-of", default=None,
+                   help="YYYY-MM-DD; fail when the newest month of any trust is too far before this date (the "
+                        "scheduled run passes its own date; left out, the calendar is not checked)")
 
     args = parser.parse_args(argv)
     if args.cmd == "check":
@@ -130,7 +133,8 @@ def _check(args) -> int:
     composition = pd.read_csv(args.composition) if Path(args.composition).exists() else None
     res = run_check(monthly, now, read_failure_log(before_text), composition,
                     max_lag=MAX_LAG_MONTHS if args.max_lag_months is None else args.max_lag_months,
-                    max_mix_age=MAX_MIX_AGE_MONTHS if args.max_mix_age_months is None else args.max_mix_age_months)
+                    max_mix_age=MAX_MIX_AGE_MONTHS if args.max_mix_age_months is None else args.max_mix_age_months,
+                    as_of=args.as_of)
     latest = pd.to_datetime(monthly["period_end"]).groupby(monthly["trust"]).max()
     print("latest month per trust: " + ", ".join(f"{t} {d:%Y-%m}" for t, d in latest.items()))
     for w in res.warnings:

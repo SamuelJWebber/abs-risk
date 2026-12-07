@@ -7,7 +7,13 @@ weekly run went green. This check turns those cases into a failed run, which Git
   failure   the parse-failure log lists a filing that the committed copy does not (a new parse failure, or a new
             month filed twice with different numbers);
   failure   a trust's latest month trails the newest trust's by more than `max_lag` calendar months;
+  failure   with `as_of` given (the scheduled run passes its own date), the newest month of any trust is more than
+            `max_calendar_lag` months before it: every trust stopped together, so the comparison above stays quiet
+            and the run would otherwise compare old tables with old tables and go green (added 2026-12-07);
   warning   a trust's prospectus score-mix snapshot is more than `max_mix_age` months older than the newest month.
+
+A 10-D for collection month M is filed around the 15th of M+1, so on any day of month X the newest month is X-1 or
+X-2. Three months back means a whole month of filings never arrived for any trust.
 
 The snapshot age is a warning, not a failure: a trust that issues no notes files no prospectus (Citi's newest is
 from March 2025), so failing on age would turn every weekly run red with nothing anyone could fix. It is printed
@@ -26,6 +32,7 @@ import pandas as pd
 
 MAX_LAG_MONTHS = 1
 MAX_MIX_AGE_MONTHS = 18
+MAX_CALENDAR_LAG_MONTHS = 2
 
 
 @dataclass
@@ -95,14 +102,30 @@ def stale_mixes(composition: pd.DataFrame, monthly: pd.DataFrame,
     return out
 
 
+def calendar_lag(monthly: pd.DataFrame, as_of) -> tuple[str, int] | None:
+    """(newest month of any trust, months between it and `as_of`'s month); None for an empty table."""
+    if monthly.empty:
+        return None
+    newest = pd.to_datetime(monthly["period_end"]).max()
+    return newest.strftime("%Y-%m"), _month_number(as_of) - _month_number(newest)
+
+
 def run_check(monthly: pd.DataFrame, failures_now: list[dict], failures_before: list[dict],
               composition: pd.DataFrame | None = None, max_lag: int = MAX_LAG_MONTHS,
-              max_mix_age: int = MAX_MIX_AGE_MONTHS) -> CheckResult:
+              max_mix_age: int = MAX_MIX_AGE_MONTHS, as_of=None,
+              max_calendar_lag: int = MAX_CALENDAR_LAG_MONTHS) -> CheckResult:
     res = CheckResult()
     for r in new_failures(failures_now, failures_before):
         res.failures.append(f"new parse failure: {r.get('trust')} {r.get('accession')}: {r.get('error', '')[:200]}")
     for trust, last, lag in trailing_trusts(monthly, max_lag):
         res.failures.append(f"{trust} ends at {last}, {lag} months behind the newest trust (allowed: {max_lag})")
+    if as_of is not None:
+        cal = calendar_lag(monthly, as_of)
+        if cal is None:
+            res.failures.append(f"no monthly rows at all on {pd.Timestamp(as_of):%Y-%m-%d}")
+        elif cal[1] > max_calendar_lag:
+            res.failures.append(f"the newest month of any trust is {cal[0]}, {cal[1]} months before "
+                                f"{pd.Timestamp(as_of):%Y-%m-%d} (allowed: {max_calendar_lag}); no trust has a new month")
     if composition is not None:
         for trust, as_of, age in stale_mixes(composition, monthly, max_mix_age):
             res.warnings.append(f"{trust} score mix is from {as_of}, {age} months before the newest month "
