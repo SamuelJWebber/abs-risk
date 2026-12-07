@@ -2,7 +2,7 @@
 
 Consumer credit risk from public SEC filings. Two tracks: card master trust pools (10-D + prospectus
 composition tables) and loan-level auto ABS (Form ABS-EE exhibit 102). One person, Claude writes most code.
-Separate from the credit-card-data dashboard (C:\Users\samwe\code\credit-dashboard); do not merge them.
+Separate from the credit-card-data dashboard (the credit-dashboard repository next to this one); do not merge them.
 Design: PLAN.md. Task board: TASKS.md. Scouting notes: design/scout-*.md.
 
 ## Start and end of every session

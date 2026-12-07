@@ -32,9 +32,9 @@ ALLOWED_EMAIL = re.compile(r"^noreply@github\.com$"
                            r"|@(?:users\.noreply\.github\.com|noreply\.github\.com|example\.(?:com|org|net)|anthropic\.com)$",
                            re.I)
 
-# One known line waits on the user: CLAUDE.md is the assistants' own instruction file, and an assistant may not edit it
-# on a workflow's say-so (HANDOFF.md, "Needs the user"). The exception is this one line, not the file.
-KNOWN = {("CLAUDE.md", "Windows user-profile path", "credit-dashboard); do not merge them.")}
+# (path, rule, fragment) lines excused from the scan. Empty since 2026-12-07: the one entry, CLAUDE.md's local path
+# to the sibling dashboard repo, was reworded on the owner's instruction to fix what should not be public.
+KNOWN: set[tuple[str, str, str]] = set()
 
 # Verbatim third-party filings: byte-checked by other tests, never edited, so not held to the email rule.
 THIRD_PARTY = ("tests/fixtures/",)

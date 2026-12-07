@@ -518,10 +518,11 @@ alone. **Verify.** The page shows which months are tight.
 
 ## Still open from round 1 (the user's decision, not counted above)
 
-- `CLAUDE.md:5` names a local path with the Windows account name (R1-2, deferred). The fix is a one-line edit to a
-  relative mention, then deleting the `KNOWN` entry in `tests/test_no_leaks.py`.
+- ~~`CLAUDE.md:5` names a local path with the Windows account name (R1-2, deferred).~~ **Fixed 2026-12-07** on
+  `claude/r2-held-out-ranking`: the line now says "the credit-dashboard repository next to this one", and the `KNOWN`
+  entry in `tests/test_no_leaks.py` is gone. The old line stays in public history (next item).
 - 43 commits carry a personal email address (R1-16), and the old paths sit in public history (R1-2 item 3). Removing
-  them needs `git filter-repo` and a force push to `main`.
+  them needs `git filter-repo` and a force push to `main`. Decided 2026-11-22: no rewrite (HANDOFF.md).
 
 ---
 
