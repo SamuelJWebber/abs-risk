@@ -53,7 +53,8 @@ def extract(source):
 
 
 def replay(data):
-    with TemporaryDirectory() as directory:
+    # the parser's read-only workbooks keep a handle open, which Windows will not delete; the match is already printed
+    with TemporaryDirectory(ignore_cleanup_errors=True) as directory:
         raw = Path(directory)
         for filename, sheets in data.items():
             book = openpyxl.Workbook()
