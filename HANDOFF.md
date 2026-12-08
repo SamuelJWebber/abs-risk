@@ -19,13 +19,14 @@ a real Actions run or the live Pages; **unverified** = none of these.
 2. **hygiene on main has been red since 2026-11-23** (run 45118747089). The browser merge `b5a0bc9` has GitHub's
    web-flow committer address. `4ae4062` on this branch allows exactly that address, and nothing broader. It goes
    green with the merge: fixture-proven, not seen live.
-3. **cards-refresh starts late.** All seven scheduled runs from 2026-11-12 to 2026-12-04 started 8.3 to 21.7 hours
-   after their slot (table below). None was empty. The Monday 2026-12-07 09:17 slot had not started by 22:54 UTC.
-   The receipt and the calendar check (`8ec2953`) take effect only after the merge: fixture-proven, not seen live.
+3. **cards-refresh starts late.** All of its last seven scheduled runs (2026-11-16 to 2026-12-07) started 9.0 to
+   21.7 hours after their slot (table below). None was empty. The receipt and the calendar check (`8ec2953`) take
+   effect only after the merge: fixture-proven, not seen live.
 4. **The replay manifest fails on Windows checkouts.** `checks/replays/2026-11-28/SHA256SUMS` fails `sha256sum -c`
    on Windows: `core.autocrlf=true` rewrites the CSV and JSON line endings, and `.gitattributes` exempts only
    `tests/fixtures/**` and `data/raw/**`. All 21 hashes match the committed blobs (seen on the data, 2026-12-07).
-   Not fixed. Adding `-text` for those paths would make the check portable.
+   Not fixed: adding `-text` there would show every existing Windows clone as modified. The replay script itself
+   matched all 21 rows (2026-12-07); `d141b15` stops it crashing on Windows temp-folder cleanup.
 5. **Carried over, still unverified:** whether COMET's yield includes recoveries; cohort stationarity of the
    recovery development; legacy negative recoveries in `copar-2025-1` (fixed on load); three COMET 2019 10-Ds
    failing printed-vs-recomputed checks; REVIEW round 2 rows R2-10 and R2-13; Honda's unnamed score model; CarMax
@@ -57,6 +58,7 @@ a real Actions run or the live Pages; **unverified** = none of these.
 - 2026-12-07 commits on this branch:
   - `3cd2e29`: `CLAUDE.md` line 5 no longer names a local path, and the leak test's exception is gone;
   - `8ec2953`: the cards-refresh receipt and calendar check;
+  - `d141b15`: the CFPB replay exits 0 on Windows;
   - this handoff.
 
 ## What the merge changes on the pages (seen on the data)
@@ -84,9 +86,10 @@ a real Actions run or the live Pages; **unverified** = none of these.
 
 ## Tests (2026-12-07, Windows, BLAS threads 2, `.venv\Scripts\python.exe -m pytest -o addopts=""`)
 
-- Branch head `7259e9f` before today's commits: run in progress when this was first committed; see the next commit.
-- Branch head after today's commits: not yet run in full; targeted runs green (leak, check, receipt, http: 20 passed).
-- New tests: `tests/test_refresh_receipt.py` (4) and one in `tests/test_cards_check.py`.
+- `7259e9f`, before today's commits: **433 passed, 1 skipped, 0 failed** (17 min). Today's edits landed mid-run.
+- `d141b15`, the code this handoff ships with: **438 passed, 1 skipped, 0 failed** (23 min). The skip is
+  `test_shape.py:208`, "CFPB workbooks not downloaded". The new tests are `tests/test_refresh_receipt.py` (4) and
+  one in `tests/test_cards_check.py`.
 
 ## Scheduled jobs (2026-12-07)
 
@@ -95,13 +98,13 @@ dispatched, and `hygiene` runs on pushes. Its last seven scheduled runs:
 
 | run | due (UTC) | started | late | listed / new | latest month | result |
 |---|---|---|---|---|---|---|
-| 47285518183 | Thu 12-03 09:17 | Fri 12-04 06:58 | 21.7 h | 575 / 0 | 2026-10 all six | passed, no changes |
+| 47939023212 | Mon 12-07 09:17 | Mon 12-07 22:54 | 13.6 h | 575 / 0 | 2026-10 all six | passed, no changes |
+| 47285518183 | Thu 12-03 09:17 | Fri 12-04 06:58 | 21.7 h | 575 / 0 | 2026-10 | passed, no changes |
 | 46529105518 | Mon 11-30 09:17 | Mon 11-30 22:38 | 13.4 h | 575 / 0 | 2026-10 | passed, no changes |
 | 45880722651 | Thu 11-26 09:17 | Thu 11-26 19:03 | 9.8 h | 575 / 0 | 2026-10 | passed, no changes |
 | 45269876271 | Mon 11-23 09:17 | Mon 11-23 21:27 | 12.2 h | 575 / 0 | 2026-10 | passed, no changes |
 | 44586415892 | Thu 11-19 09:17 | Thu 11-19 18:18 | 9.0 h | 575 / 0 | 2026-10 | passed, no changes |
 | 43941322577 | Mon 11-16 09:17 | Mon 11-16 19:37 | 10.3 h | 575 / 6 | 2026-10 | passed, committed `a3e76ca` |
-| 43271268416 | Thu 11-12 09:17 | Thu 11-12 17:36 | 8.3 h | 569 / 0 | 2026-09 | passed, no changes |
 
 Each run restored the previous run's filings cache and listed every trust's filings live from EDGAR. Each also
 re-parsed and re-checked. The next 10-Ds are due around 2026-12-15.
